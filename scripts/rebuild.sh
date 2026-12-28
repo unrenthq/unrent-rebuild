@@ -4,15 +4,15 @@
 #
 #   scripts/rebuild.sh <version> <unrent-checkout-at-agent-v<version>> <out-dir>
 #
-# 1. The checkout is PILOTAAI/unrent at the tag, and the tagged commit is on its main branch.
+# 1. The checkout is unrenthq/unrent at the tag, and the tagged commit is on its main branch.
 # 2. Downloads the published release from get.unrent.dev (manifest, SHA256SUMS, tarballs, the release workflow's
 #    bundles) and checks SHA256SUMS against the manifest.
-# 3. Verifies signature 1 (PILOTAAI/unrent agent-release.yml at refs/tags/agent-v<version>) on every tarball with the
+# 3. Verifies signature 1 (unrenthq/unrent agent-release.yml at refs/tags/agent-v<version>) on every tarball with the
 #    agent's own verifier (agent/tools/release-tool verify -only release). The workflow checks it with cosign too.
 # 4. Takes the image lock from the published tarball (both tarballs must carry the same lock), but does not trust it:
 #    the lock is an output of the release run, so this pipeline resolves every image tag of the tag's source itself
 #    (the tag's release-tool pin-images) and requires the identical lock, and every first-party image
-#    (ghcr.io/pilotaai/*) must carry a build-provenance attestation by its own workflow on PILOTAAI/unrent main.
+#    (ghcr.io/pilotaai/*) must carry a build-provenance attestation by its own workflow on unrenthq/unrent main.
 #    Then it rebuilds with the checkout's agent/packaging/release.sh (reproducible build).
 # 5. Every rebuilt tarball must have exactly the published SHA-256. Otherwise it fails and shows which files differ.
 #
@@ -83,9 +83,9 @@ if ! cmp -s <(jq -S . "$LOCK") <(jq -S . "$OUT/images.lock.rederived.json"); the
   exit 1
 fi
 echo "every digest is what $TAG's tags resolve to"
-# First-party images: the digest must have been built and attested by its own workflow on PILOTAAI/unrent main (a
+# First-party images: the digest must have been built and attested by its own workflow on unrenthq/unrent main (a
 # tag of these repositories is pushed by a workflow, which is not proof it ran on main). The attestation is read from
-# the registry (attest-build-provenance pushes it there), so this needs no access to PILOTAAI/unrent's API.
+# the registry (attest-build-provenance pushes it there), so this needs no access to unrenthq/unrent's API.
 first_party_workflow() {
   case $1 in
     ghcr.io/pilotaai/unrent-postgres) echo postgres-image.yml ;;
@@ -105,9 +105,9 @@ while read -r name ref digest; do
   case $repo in ghcr.io/pilotaai/*) ;; *) continue ;; esac
   wf=$(first_party_workflow "$repo") || { echo "rebuild: $name ($repo) is a first-party image with no known producing workflow; not signing" >&2; exit 1; }
   if [ "$RESOLVE" = placeholder ]; then echo "  $name: attestation not checked (placeholder lock, tests)"; continue; fi
-  gh attestation verify "oci://$repo@$digest" --bundle-from-oci --repo PILOTAAI/unrent \
-    --signer-workflow "PILOTAAI/unrent/.github/workflows/$wf" --source-ref refs/heads/main --deny-self-hosted-runners >/dev/null \
-    || { echo "rebuild: $name ($repo@$digest) has no build-provenance attestation by $wf on PILOTAAI/unrent main; not signing" >&2; exit 1; }
+  gh attestation verify "oci://$repo@$digest" --bundle-from-oci --repo unrenthq/unrent \
+    --signer-workflow "unrenthq/unrent/.github/workflows/$wf" --source-ref refs/heads/main --deny-self-hosted-runners >/dev/null \
+    || { echo "rebuild: $name ($repo@$digest) has no build-provenance attestation by $wf on unrenthq/unrent main; not signing" >&2; exit 1; }
   echo "  $name: attested by $wf on main"
 done < <(jq -r '.images | to_entries[] | "\(.key) \(.value.ref) \(.value.digest)"' "$LOCK")
 
