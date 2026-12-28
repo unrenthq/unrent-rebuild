@@ -36,10 +36,10 @@ jobs:
           v=$INPUT_VERSION
           printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "::error::bad version $v"; exit 1; }
           echo "VERSION=$v" >> "$GITHUB_ENV"
-      # The source, read-only, at the release's tag in PILOTAAI/unrent (the deploy key exists only during this step).
+      # The source, read-only, at the release's tag in unrenthq/unrent (the deploy key exists only during this step).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: PILOTAAI/unrent
+          repository: unrenthq/unrent
           ref: refs/tags/agent-v${{ inputs.version }}
           ssh-key: ${{ secrets.UNRENT_SOURCE_DEPLOY_KEY }}
           path: src
@@ -57,8 +57,8 @@ jobs:
             curl -fsS --retry 5 --retry-all-errors -o "pub/$f" "https://get.unrent.dev/releases/$VERSION/$f"
             curl -fsS --retry 5 --retry-all-errors -o "pub/$f.release.sigstore.json" "https://get.unrent.dev/releases/$VERSION/$f.release.sigstore.json"
             cosign verify-blob --bundle "pub/$f.release.sigstore.json" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-              --certificate-identity "https://github.com/PILOTAAI/unrent/.github/workflows/agent-release.yml@refs/tags/agent-v$VERSION" \
-              --certificate-github-workflow-repository PILOTAAI/unrent --certificate-github-workflow-ref "refs/tags/agent-v$VERSION" "pub/$f"
+              --certificate-identity "https://github.com/unrenthq/unrent/.github/workflows/agent-release.yml@refs/tags/agent-v$VERSION" \
+              --certificate-github-workflow-repository unrenthq/unrent --certificate-github-workflow-ref "refs/tags/agent-v$VERSION" "pub/$f"
           done
       - name: Rebuild and compare byte for byte
         # bash: OpenTofu syncs this file through the contents API, which does not keep the executable bit.
