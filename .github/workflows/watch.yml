@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: PILOTAAI/unrent
+          repository: unrenthq/unrent
           ssh-key: ${{ secrets.UNRENT_SOURCE_DEPLOY_KEY }}
           path: src
           fetch-depth: 1
@@ -144,7 +144,7 @@ jobs:
         with:
           app-id: ${{ secrets.RELEASE_TAGGER_APP_ID }}
           private-key: ${{ secrets.RELEASE_TAGGER_APP_KEY }}
-          owner: PILOTAAI
+          owner: ${{ github.repository_owner }}
           repositories: unrent-rebuild
           permission-contents: write
       - name: Tag main as each release (its push runs rebuild.yml at the tag)
