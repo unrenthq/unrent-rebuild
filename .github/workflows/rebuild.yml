@@ -2,10 +2,10 @@ name: rebuild
 # Signature 2 of 2 for Unrent agent releases (README.md). Runs at refs/tags/agent-v<version> of THIS repository
 # (watch.yml creates the tag on main with the release tagger App, whose push starts this; nobody else can create it,
 # NV-37), and the tagged commit must be on this repository's main: the Fulcio certificate's
-# SAN is then https://github.com/PILOTAAI/unrent-rebuild/.github/workflows/rebuild.yml@refs/tags/agent-v<version>,
+# SAN is then https://github.com/unrenthq/unrent-rebuild/.github/workflows/rebuild.yml@refs/tags/agent-v<version>,
 # the identity Unrent agents require next to the release workflow's.
 #
-# It rebuilds PILOTAAI/unrent at the same tag (read-only deploy key) with the release's own reproducible build and
+# It rebuilds unrenthq/unrent at the same tag (read-only deploy key) with the release's own reproducible build and
 # signs ONLY if every tarball has exactly the published SHA-256; then it publishes the bundles as this repository's
 # release agent-v<version>, where get.unrent.dev picks them up.
 on:
@@ -40,10 +40,10 @@ jobs:
           git -C rebuild merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main || { echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on this repository's main; not signing"; exit 1; }
           if gh release view "agent-v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::agent-v$v is already countersigned"; exit 1; fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
-      # The source, read-only: a deploy key on PILOTAAI/unrent created by Unrent's OpenTofu (infra/github).
+      # The source, read-only: a deploy key on unrenthq/unrent created by Unrent's OpenTofu (infra/github).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: PILOTAAI/unrent
+          repository: unrenthq/unrent
           ref: refs/tags/${{ github.ref_name }}
           ssh-key: ${{ secrets.UNRENT_SOURCE_DEPLOY_KEY }}
           path: src
@@ -61,8 +61,8 @@ jobs:
             curl -fsS --retry 5 --retry-all-errors -o "pub/$f" "https://get.unrent.dev/releases/$VERSION/$f"
             curl -fsS --retry 5 --retry-all-errors -o "pub/$f.release.sigstore.json" "https://get.unrent.dev/releases/$VERSION/$f.release.sigstore.json"
             cosign verify-blob --bundle "pub/$f.release.sigstore.json" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-              --certificate-identity "https://github.com/PILOTAAI/unrent/.github/workflows/agent-release.yml@refs/tags/agent-v$VERSION" \
-              --certificate-github-workflow-repository PILOTAAI/unrent --certificate-github-workflow-ref "refs/tags/agent-v$VERSION" "pub/$f"
+              --certificate-identity "https://github.com/unrenthq/unrent/.github/workflows/agent-release.yml@refs/tags/agent-v$VERSION" \
+              --certificate-github-workflow-repository unrenthq/unrent --certificate-github-workflow-ref "refs/tags/agent-v$VERSION" "pub/$f"
           done
       - name: Rebuild and compare byte for byte
         # bash: OpenTofu syncs this file through the contents API, which does not keep the executable bit.
@@ -123,8 +123,8 @@ jobs:
             curl -fsS --retry 5 --retry-all-errors -o "published/$f" "$base/$f"
             curl -fsS --retry 5 --retry-all-errors -o "published/$f.release.sigstore.json" "$base/$f.release.sigstore.json"
             cosign verify-blob --bundle "published/$f.release.sigstore.json" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-              --certificate-identity "https://github.com/PILOTAAI/unrent/.github/workflows/agent-release.yml@refs/tags/agent-v$VERSION" \
-              --certificate-github-workflow-repository PILOTAAI/unrent --certificate-github-workflow-ref "refs/tags/agent-v$VERSION" "published/$f"
+              --certificate-identity "https://github.com/unrenthq/unrent/.github/workflows/agent-release.yml@refs/tags/agent-v$VERSION" \
+              --certificate-github-workflow-repository unrenthq/unrent --certificate-github-workflow-ref "refs/tags/agent-v$VERSION" "published/$f"
             cmp "reproduced/$f" "published/$f"
           done
           for f in "${archives[@]}"; do
