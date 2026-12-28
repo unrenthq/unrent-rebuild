@@ -88,21 +88,29 @@ echo "every digest is what $TAG's tags resolve to"
 # the registry (attest-build-provenance pushes it there), so this needs no access to unrenthq/unrent's API.
 first_party_workflow() {
   case $1 in
-    ghcr.io/pilotaai/unrent-postgres) echo postgres-image.yml ;;
-    ghcr.io/pilotaai/unrent-postgres-ha) echo postgres-ha-image.yml ;;
+    ghcr.io/unrenthq/unrent-postgres|ghcr.io/pilotaai/unrent-postgres) echo postgres-image.yml ;;
+    ghcr.io/unrenthq/unrent-postgres-ha|ghcr.io/pilotaai/unrent-postgres-ha) echo postgres-ha-image.yml ;;
     ghcr.io/pilotaai/unrent-postgres-documentdb) echo postgres-documentdb-image.yml ;;
     ghcr.io/pilotaai/unrent-postgres-supabase) echo postgres-supabase-image.yml ;;
-    ghcr.io/pilotaai/unrent-caddy) echo caddy-image.yml ;;
-    ghcr.io/pilotaai/unrent-pbm) echo pbm-image.yml ;;
-    ghcr.io/pilotaai/unrent-pgbouncer) echo pgbouncer-image.yml ;;
-    ghcr.io/pilotaai/unrent-opengrep) echo opengrep-image.yml ;;
+    ghcr.io/unrenthq/unrent-caddy|ghcr.io/pilotaai/unrent-caddy) echo caddy-image.yml ;;
+    ghcr.io/unrenthq/unrent-pbm|ghcr.io/pilotaai/unrent-pbm) echo pbm-image.yml ;;
+    ghcr.io/unrenthq/unrent-pgbouncer|ghcr.io/pilotaai/unrent-pgbouncer) echo pgbouncer-image.yml ;;
+    ghcr.io/unrenthq/unrent-opengrep|ghcr.io/pilotaai/unrent-opengrep) echo opengrep-image.yml ;;
     *) return 1 ;;
   esac
 }
+# For tags using the new namespace, enforce the same complete set independently. Older tags still
+# re-derive their own references and must satisfy the same exact signer and runner requirements.
+if jq -e 'any(.images[]; .ref | startswith("ghcr.io/unrenthq/"))' "$LOCK" >/dev/null; then
+  for key in ingress-ratelimit opengrep pbm pgbouncer postgres-{14,15,16,17,18} postgres-ha-{17,18}; do
+    jq -e --arg key "$key" '.images[$key].ref | strings | startswith("ghcr.io/unrenthq/") | select(.)' "$LOCK" >/dev/null \
+      || { echo "rebuild: $key has no unrenthq image pinned in the release lock; not signing" >&2; exit 1; }
+  done
+fi
 while read -r name ref digest; do
   repo=${ref%@*}
   case ${repo##*/} in *:*) repo=${repo%:*} ;; esac
-  case $repo in ghcr.io/pilotaai/*) ;; *) continue ;; esac
+  case $repo in ghcr.io/pilotaai/*|ghcr.io/unrenthq/*) ;; *) continue ;; esac
   wf=$(first_party_workflow "$repo") || { echo "rebuild: $name ($repo) is a first-party image with no known producing workflow; not signing" >&2; exit 1; }
   if [ "$RESOLVE" = placeholder ]; then echo "  $name: attestation not checked (placeholder lock, tests)"; continue; fi
   gh attestation verify "oci://$repo@$digest" --bundle-from-oci --repo unrenthq/unrent \
